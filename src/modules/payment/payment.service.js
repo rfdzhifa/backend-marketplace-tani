@@ -65,6 +65,12 @@ export const paymentService = {
       phone: buyer.noTelepon || undefined,
     };
 
+    const frontendBaseUrl = (env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
+    const orderIdsParam = payment.orders.map((order) => order.id).join(',');
+    const finishRedirectUrl = orderIdsParam
+      ? `${frontendBaseUrl}/checkout/result?orderIds=${orderIdsParam}`
+      : `${frontendBaseUrl}/checkout/result`;
+
     const parameter = {
       transaction_details: {
         order_id: payment.midtransOrderId,
@@ -72,6 +78,9 @@ export const paymentService = {
       },
       customer_details: customerDetails,
       item_details: itemDetails,
+      callbacks: {
+        finish: finishRedirectUrl,
+      },
     };
 
     try {
