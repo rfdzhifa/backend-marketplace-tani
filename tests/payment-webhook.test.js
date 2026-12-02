@@ -6,6 +6,7 @@ import app from '../app.js';
 import { prisma } from '../src/config/database.js';
 import { env } from '../src/config/env.js';
 import { snap } from '../src/config/midtrans.js';
+import { verifyMidtransSignature } from '../src/modules/payment/payment.service.js';
 
 const testRunId = Date.now();
 const seller1Email = `seller1.pay.${testRunId}@mail.com`;
@@ -24,7 +25,12 @@ let buyer1Token;
 let product1;
 let product2;
 
-function generateSignature(orderId, statusCode, grossAmount, serverKey = env.MIDTRANS_SERVER_KEY) {
+function generateSignature(
+  orderId,
+  statusCode,
+  grossAmount,
+  serverKey = env.MIDTRANS_SIGNATURE_SECRET_KEY || env.MIDTRANS_SERVER_KEY,
+) {
   return crypto
     .createHash('sha512')
     .update(`${orderId}${statusCode}${grossAmount}${serverKey}`)
@@ -621,6 +627,38 @@ describe('Module: Payment Execution & Midtrans Webhook (UC-11)', () => {
 
       expect(mismatchRes.status).toBe(403);
       expect(mismatchRes.body.message).toBe('Signature webhook tidak valid');
+    });
+
+    it('Scenario 15: verifyMidtransSignature validates against dedicated Signature Secret Key', () => {
+      const customSecretKey = 'custom-signature-secret-key-for-test';
+      const orderId = 'PAY-1796202154589-E12F9B';
+      const statusCode = '201';
+      const grossAmount = '100000.00';
+      const signatureKey = generateSignature(orderId, statusCode, grossAmount, customSecretKey);
+
+      expect(
+        verifyMidtransSignature(
+          {
+            order_id: orderId,
+            status_code: statusCode,
+            gross_amount: grossAmount,
+            signature_key: signatureKey,
+          },
+          customSecretKey,
+        ),
+      ).toBe(true);
+
+      expect(
+        verifyMidtransSignature(
+          {
+            order_id: orderId,
+            status_code: statusCode,
+            gross_amount: grossAmount,
+            signature_key: signatureKey,
+          },
+          'different-server-key',
+        ),
+      ).toBe(false);
     });
   });
 });

@@ -6,6 +6,27 @@ import { BadRequestError, ForbiddenError, NotFoundError } from '../../shared/err
 import { clearCart } from '../cart/index.js';
 import { paymentRepository } from './payment.repository.js';
 
+export function verifyMidtransSignature(
+  { order_id, status_code, gross_amount, signature_key },
+  secretKey = (env.MIDTRANS_SIGNATURE_SECRET_KEY || env.MIDTRANS_SERVER_KEY).trim(),
+) {
+  const expectedSignature = crypto
+    .createHash('sha512')
+    .update(`${order_id}${status_code}${gross_amount}${secretKey}`)
+    .digest('hex');
+
+  const normalizedReceivedSignature = String(signature_key || '')
+    .trim()
+    .toLowerCase();
+  const expectedBuffer = Buffer.from(expectedSignature, 'utf8');
+  const receivedBuffer = Buffer.from(normalizedReceivedSignature, 'utf8');
+
+  return (
+    expectedBuffer.length === receivedBuffer.length &&
+    crypto.timingSafeEqual(expectedBuffer, receivedBuffer)
+  );
+}
+
 export const paymentService = {
   async createSnapToken(buyerId, paymentId) {
     const payment = await paymentRepository.findPaymentById(paymentId);
@@ -117,35 +138,29 @@ export const paymentService = {
       order_id,
       status_code,
       gross_amount,
-      signature_key,
       transaction_status,
       fraud_status,
       payment_type,
     } = payload;
 
-    const serverKey = env.MIDTRANS_SERVER_KEY.trim();
-    const expectedSignature = crypto
-      .createHash('sha512')
-      .update(`${order_id}${status_code}${gross_amount}${serverKey}`)
-      .digest('hex');
+    const signatureKeySource = env.MIDTRANS_SIGNATURE_SECRET_KEY
+      ? 'MIDTRANS_SIGNATURE_SECRET_KEY'
+      : 'MIDTRANS_SERVER_KEY';
+    const signatureSecretKey = (
+      env.MIDTRANS_SIGNATURE_SECRET_KEY || env.MIDTRANS_SERVER_KEY
+    ).trim();
 
-    const normalizedReceivedSignature = String(signature_key || '')
-      .trim()
-      .toLowerCase();
-    const expectedBuffer = Buffer.from(expectedSignature, 'utf8');
-    const receivedBuffer = Buffer.from(normalizedReceivedSignature, 'utf8');
-    const isSignatureValid =
-      expectedBuffer.length === receivedBuffer.length &&
-      crypto.timingSafeEqual(expectedBuffer, receivedBuffer);
-
-    if (!isSignatureValid) {
+    if (!verifyMidtransSignature(payload, signatureSecretKey)) {
       if (env.NODE_ENV === 'development') {
         console.warn('[Midtrans Webhook] Signature mismatch:', {
           order_id,
           status_code,
           gross_amount,
-          serverKeyLength: serverKey.length,
-          serverKeyPrefix: serverKey ? `${serverKey.slice(0, 14)}...` : '(empty)',
+          signatureKeySource,
+          signatureKeyLength: signatureSecretKey.length,
+          signatureKeyPrefix: signatureSecretKey
+            ? `${signatureSecretKey.slice(0, 14)}...`
+            : '(empty)',
         });
       }
       throw new ForbiddenError('Signature webhook tidak valid');
