@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { prisma } from '../../config/database.js';
 import { FLAT_SHIPPING_FEE_PER_SELLER } from '../../shared/constants/order.js';
 import { BadRequestError, NotFoundError } from '../../shared/errors/AppError.js';
-import { getCartItemsForCheckout } from '../cart/index.js';
+import { clearCart, getCartItemsForCheckout } from '../cart/index.js';
 import { orderRepository } from './order.repository.js';
 
 function formatOrderItems(items = []) {
@@ -286,6 +286,8 @@ export const orderService = {
         );
         createdOrders.push(order);
       }
+
+      await clearCart(buyerId, tx);
 
       const formattedOrders = createdOrders.map((order) => {
         const totalHarga = Number(order.totalHarga);

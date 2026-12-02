@@ -386,8 +386,15 @@ describe('Module: Order Checkout (UC-10)', () => {
     });
     expect(checkProduct.stok).toBe(50);
 
-    // Clean up cart for next test
-    await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
+    // Verify cart is immediately cleared after checkout
+    const cartRes = await request(app)
+      .get('/api/v1/cart')
+      .set('Authorization', `Bearer ${buyerToken}`);
+    expect(cartRes.status).toBe(200);
+    expect(cartRes.body.data.items).toEqual([]);
+    expect(cartRes.body.data.itemCount).toBe(0);
+    expect(cartRes.body.data.totalItems).toBe(0);
+    expect(cartRes.body.data.totalPrice).toBe(0);
   });
 
   it('Scenario 8: Multi-seller cart splitting -> Creates separate orders per seller with flat shipping each', async () => {
@@ -497,5 +504,15 @@ describe('Module: Order Checkout (UC-10)', () => {
     expect(p1.stok).toBe(50);
     expect(p2.stok).toBe(30);
     expect(p3.stok).toBe(40);
+
+    // Verify cart is immediately cleared after multi-seller checkout
+    const cartRes = await request(app)
+      .get('/api/v1/cart')
+      .set('Authorization', `Bearer ${buyerToken}`);
+    expect(cartRes.status).toBe(200);
+    expect(cartRes.body.data.items).toEqual([]);
+    expect(cartRes.body.data.itemCount).toBe(0);
+    expect(cartRes.body.data.totalItems).toBe(0);
+    expect(cartRes.body.data.totalPrice).toBe(0);
   });
 });

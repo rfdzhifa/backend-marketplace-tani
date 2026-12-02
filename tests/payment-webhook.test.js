@@ -6,6 +6,7 @@ import app from '../app.js';
 import { prisma } from '../src/config/database.js';
 import { env } from '../src/config/env.js';
 import { snap } from '../src/config/midtrans.js';
+import { verifyMidtransSignature } from '../src/modules/payment/payment.service.js';
 
 const testRunId = Date.now();
 const seller1Email = `seller1.pay.${testRunId}@mail.com`;
@@ -24,7 +25,12 @@ let buyer1Token;
 let product1;
 let product2;
 
-function generateSignature(orderId, statusCode, grossAmount, serverKey = env.MIDTRANS_SERVER_KEY) {
+function generateSignature(
+  orderId,
+  statusCode,
+  grossAmount,
+  serverKey = env.MIDTRANS_SIGNATURE_SECRET_KEY || env.MIDTRANS_SERVER_KEY,
+) {
   return crypto
     .createHash('sha512')
     .update(`${orderId}${statusCode}${grossAmount}${serverKey}`)
@@ -580,6 +586,79 @@ describe('Module: Payment Execution & Midtrans Webhook (UC-11)', () => {
       for (const order of updatedOrders) {
         expect(order.status).toBe('DIBATALKAN');
       }
+    });
+
+    it('Scenario 14: Webhook pending (status_code 201) with raw .00 gross_amount & uppercase signature_key -> 200 OK', async () => {
+      const payment = await createTestPaymentFixture({
+        buyer: buyer1,
+        items: [{ product: product1, qty: 2, sellerId: seller1.id }],
+      });
+
+      const orderId = payment.midtransOrderId;
+      const statusCode = '201';
+      const grossAmount = `${Number(payment.jumlah)}.00`; // e.g. "90000.00"
+      const signatureKey = generateSignature(orderId, statusCode, grossAmount).toUpperCase();
+
+      const res = await request(app)
+        .post('/api/v1/payments/midtrans/webhook')
+        .send({
+          order_id: orderId,
+          status_code: statusCode,
+          gross_amount: grossAmount,
+          signature_key: signatureKey,
+          transaction_status: 'pending',
+          payment_type: 'bank_transfer',
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.status).toBe('PENDING');
+
+      // Verify mismatch when gross_amount loses ".00"
+      const mismatchRes = await request(app)
+        .post('/api/v1/payments/midtrans/webhook')
+        .send({
+          order_id: orderId,
+          status_code: statusCode,
+          gross_amount: String(Number(payment.jumlah)), // "90000" instead of "90000.00"
+          signature_key: signatureKey,
+          transaction_status: 'pending',
+        });
+
+      expect(mismatchRes.status).toBe(403);
+      expect(mismatchRes.body.message).toBe('Signature webhook tidak valid');
+    });
+
+    it('Scenario 15: verifyMidtransSignature validates against dedicated Signature Secret Key', () => {
+      const customSecretKey = 'custom-signature-secret-key-for-test';
+      const orderId = 'PAY-1796202154589-E12F9B';
+      const statusCode = '201';
+      const grossAmount = '100000.00';
+      const signatureKey = generateSignature(orderId, statusCode, grossAmount, customSecretKey);
+
+      expect(
+        verifyMidtransSignature(
+          {
+            order_id: orderId,
+            status_code: statusCode,
+            gross_amount: grossAmount,
+            signature_key: signatureKey,
+          },
+          customSecretKey,
+        ),
+      ).toBe(true);
+
+      expect(
+        verifyMidtransSignature(
+          {
+            order_id: orderId,
+            status_code: statusCode,
+            gross_amount: grossAmount,
+            signature_key: signatureKey,
+          },
+          'different-server-key',
+        ),
+      ).toBe(false);
     });
   });
 });
