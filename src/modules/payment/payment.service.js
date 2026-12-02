@@ -123,13 +123,31 @@ export const paymentService = {
       payment_type,
     } = payload;
 
-    const serverKey = env.MIDTRANS_SERVER_KEY;
+    const serverKey = env.MIDTRANS_SERVER_KEY.trim();
     const expectedSignature = crypto
       .createHash('sha512')
       .update(`${order_id}${status_code}${gross_amount}${serverKey}`)
       .digest('hex');
 
-    if (expectedSignature !== signature_key) {
+    const normalizedReceivedSignature = String(signature_key || '')
+      .trim()
+      .toLowerCase();
+    const expectedBuffer = Buffer.from(expectedSignature, 'utf8');
+    const receivedBuffer = Buffer.from(normalizedReceivedSignature, 'utf8');
+    const isSignatureValid =
+      expectedBuffer.length === receivedBuffer.length &&
+      crypto.timingSafeEqual(expectedBuffer, receivedBuffer);
+
+    if (!isSignatureValid) {
+      if (env.NODE_ENV === 'development') {
+        console.warn('[Midtrans Webhook] Signature mismatch:', {
+          order_id,
+          status_code,
+          gross_amount,
+          serverKeyLength: serverKey.length,
+          serverKeyPrefix: serverKey ? `${serverKey.slice(0, 14)}...` : '(empty)',
+        });
+      }
       throw new ForbiddenError('Signature webhook tidak valid');
     }
 
