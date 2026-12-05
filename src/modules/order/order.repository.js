@@ -218,6 +218,13 @@ export const orderRepository = {
     });
   },
 
+  findBuyerContact(buyerId, client = prisma) {
+    return client.user.findUnique({
+      where: { id: buyerId },
+      select: { noTelepon: true },
+    });
+  },
+
   findPaymentById(id, client = prisma) {
     return client.payment.findUnique({
       where: { id },

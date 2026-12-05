@@ -31,8 +31,8 @@ export const addressService = {
     return address;
   },
 
-  async createAddress(userId, payload) {
-    return prisma.$transaction(async (tx) => {
+  async createAddress(userId, payload, client = null) {
+    const execute = async (tx) => {
       const existingCount = await addressRepository.countByUser(userId, tx);
       const shouldBeDefault = existingCount === 0 ? true : Boolean(payload.isDefault);
 
@@ -48,7 +48,9 @@ export const addressService = {
         },
         tx,
       );
-    });
+    };
+
+    return client ? execute(client) : prisma.$transaction(execute);
   },
 
   async updateAddress(userId, addressId, payload) {

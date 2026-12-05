@@ -27,6 +27,22 @@ let product1Seller2;
 let productLowStock;
 let productDeleted;
 
+function validDirectAddress(overrides = {}) {
+  return {
+    namaPenerima: 'Budi Santoso',
+    noTelepon: '081234567890',
+    provinsi: 'Jawa Barat',
+    kabupatenKota: 'Kota Bandung',
+    kecamatan: 'Coblong',
+    kelurahan: 'Lebak Gede',
+    rt: '01',
+    rw: '02',
+    kodePos: '40132',
+    alamatLengkap: 'Jl. Merdeka No. 123',
+    ...overrides,
+  };
+}
+
 describe('Module: Order Checkout (UC-10)', () => {
   beforeAll(async () => {
     seller1 = await prisma.user.create({
@@ -165,6 +181,9 @@ describe('Module: Order Checkout (UC-10)', () => {
       await prisma.cart.deleteMany({
         where: { buyerId: { in: userIds } },
       });
+      await prisma.address.deleteMany({
+        where: { userId: { in: userIds } },
+      });
       await prisma.product.deleteMany({
         where: { sellerId: { in: userIds } },
       });
@@ -181,11 +200,7 @@ describe('Module: Order Checkout (UC-10)', () => {
   it('Scenario 1: POST /orders/checkout without token -> 401 Unauthorized', async () => {
     const res = await request(app)
       .post('/api/v1/orders/checkout')
-      .send({
-        namaPenerima: 'Budi Santoso',
-        noTelepon: '081234567890',
-        alamatPengiriman: 'Jl. Merdeka No. 123, Bandung',
-      });
+      .send(validDirectAddress());
 
     expect(res.status).toBe(401);
     expect(res.body.success).toBe(false);
@@ -195,25 +210,27 @@ describe('Module: Order Checkout (UC-10)', () => {
     const res = await request(app)
       .post('/api/v1/orders/checkout')
       .set('Authorization', `Bearer ${seller1Token}`)
-      .send({
-        namaPenerima: 'Budi Santoso',
-        noTelepon: '081234567890',
-        alamatPengiriman: 'Jl. Merdeka No. 123, Bandung',
-      });
+      .send(validDirectAddress());
 
     expect(res.status).toBe(403);
     expect(res.body.success).toBe(false);
   });
 
-  it('Scenario 3: POST /orders/checkout with invalid body -> 400 Bad Request with field errors', async () => {
-    // Missing namaPenerima & alamatPengiriman too short
+  it('Scenario 3: POST /orders/checkout with invalid body -> 400 Bad Request with field errors (including kodePos & rt/rw)', async () => {
     const res = await request(app)
       .post('/api/v1/orders/checkout')
       .set('Authorization', `Bearer ${buyerToken}`)
       .send({
-        namaPenerima: 'Al', // min 3
+        namaPenerima: 'A', // min 2
         noTelepon: '123', // invalid phone
-        alamatPengiriman: 'Pendek', // min 10
+        provinsi: 'Jawa Barat',
+        kabupatenKota: 'Kota Bandung',
+        kecamatan: 'Coblong',
+        kelurahan: 'Lebak Gede',
+        rt: 'ABCD', // invalid rt
+        rw: '1234', // max 3 digits
+        kodePos: '4013', // must be 5 digits
+        alamatLengkap: 'Jln', // min 5
       });
 
     expect(res.status).toBe(400);
@@ -221,18 +238,22 @@ describe('Module: Order Checkout (UC-10)', () => {
     expect(res.body.errors).toBeDefined();
     expect(res.body.errors.some((e) => e.field === 'namaPenerima')).toBe(true);
     expect(res.body.errors.some((e) => e.field === 'noTelepon')).toBe(true);
-    expect(res.body.errors.some((e) => e.field === 'alamatPengiriman')).toBe(true);
+    expect(res.body.errors.some((e) => e.field === 'rt')).toBe(true);
+    expect(res.body.errors.some((e) => e.field === 'rw')).toBe(true);
+    expect(res.body.errors.some((e) => e.field === 'kodePos')).toBe(true);
+    expect(res.body.errors.some((e) => e.field === 'alamatLengkap')).toBe(true);
   });
 
   it('Scenario 4: POST /orders/checkout when cart is empty -> 400 Bad Request', async () => {
     const res = await request(app)
       .post('/api/v1/orders/checkout')
       .set('Authorization', `Bearer ${buyerEmptyCartToken}`)
-      .send({
-        namaPenerima: 'Pembeli Tanpa Keranjang',
-        noTelepon: '081234567890',
-        alamatPengiriman: 'Jl. Ahmad Yani No. 45, Bandung',
-      });
+      .send(
+        validDirectAddress({
+          namaPenerima: 'Pembeli Tanpa Keranjang',
+          alamatLengkap: 'Jl. Ahmad Yani No. 45',
+        }),
+      );
 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
@@ -266,11 +287,12 @@ describe('Module: Order Checkout (UC-10)', () => {
     const res = await request(app)
       .post('/api/v1/orders/checkout')
       .set('Authorization', `Bearer ${buyerToken}`)
-      .send({
-        namaPenerima: 'Pembeli Uji Stok',
-        noTelepon: '081234567890',
-        alamatPengiriman: 'Jl. Riau No. 100, Kota Bandung',
-      });
+      .send(
+        validDirectAddress({
+          namaPenerima: 'Pembeli Uji Stok',
+          alamatLengkap: 'Jl. Riau No. 100',
+        }),
+      );
 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
@@ -297,11 +319,12 @@ describe('Module: Order Checkout (UC-10)', () => {
     const res = await request(app)
       .post('/api/v1/orders/checkout')
       .set('Authorization', `Bearer ${buyerToken}`)
-      .send({
-        namaPenerima: 'Pembeli Uji Soft Delete',
-        noTelepon: '081234567890',
-        alamatPengiriman: 'Jl. Buah Batu No. 10, Bandung',
-      });
+      .send(
+        validDirectAddress({
+          namaPenerima: 'Pembeli Uji Soft Delete',
+          alamatLengkap: 'Jl. Buah Batu No. 10',
+        }),
+      );
 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
@@ -329,12 +352,14 @@ describe('Module: Order Checkout (UC-10)', () => {
     const res = await request(app)
       .post('/api/v1/orders/checkout')
       .set('Authorization', `Bearer ${buyerToken}`)
-      .send({
-        namaPenerima: 'Siti Aminah',
-        noTelepon: '081298765432',
-        alamatPengiriman: 'Komplek Pertanian Indah No. 5, Bandung Timur',
-        catatan: 'Tolong kemas rapat dengan kardus',
-      });
+      .send(
+        validDirectAddress({
+          namaPenerima: 'Siti Aminah',
+          noTelepon: '081298765432',
+          alamatLengkap: 'Komplek Pertanian Indah No. 5',
+          catatan: 'Tolong kemas rapat dengan kardus',
+        }),
+      );
 
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
@@ -353,6 +378,20 @@ describe('Module: Order Checkout (UC-10)', () => {
     expect(order.ongkir).toBe(FLAT_SHIPPING_FEE_PER_SELLER);
     expect(order.totalHarga).toBe(expectedTotal);
     expect(order.namaPenerima).toBe('Siti Aminah');
+    expect(order.alamatPengiriman).toEqual({
+      provinsi: 'Jawa Barat',
+      kabupatenKota: 'Kota Bandung',
+      kecamatan: 'Coblong',
+      kelurahan: 'Lebak Gede',
+      rt: '01',
+      rw: '02',
+      kodePos: '40132',
+      alamatLengkap: 'Komplek Pertanian Indah No. 5',
+      noTeleponPenerima: '081298765432',
+    });
+    expect(order.alamatFormatted).toBe(
+      'Komplek Pertanian Indah No. 5, RT 01/RW 02, Kel. Lebak Gede, Kec. Coblong, Kota Bandung, Jawa Barat 40132',
+    );
     expect(order.catatan).toBe('Tolong kemas rapat dengan kardus');
     expect(order.nomorOrder).toMatch(/^ORD-\d+-\d+-[A-Z0-9]+$/);
     expect(order.items).toHaveLength(1);
@@ -431,12 +470,14 @@ describe('Module: Order Checkout (UC-10)', () => {
     const res = await request(app)
       .post('/api/v1/orders/checkout')
       .set('Authorization', `Bearer ${buyerToken}`)
-      .send({
-        namaPenerima: 'Dewi Lestari',
-        noTelepon: '081345678901',
-        alamatPengiriman: 'Jl. Dago Asri No. 88, Coblong, Bandung',
-        catatan: 'Kirim saat jam kerja kantor',
-      });
+      .send(
+        validDirectAddress({
+          namaPenerima: 'Dewi Lestari',
+          noTelepon: '081345678901',
+          alamatLengkap: 'Jl. Dago Asri No. 88',
+          catatan: 'Kirim saat jam kerja kantor',
+        }),
+      );
 
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
@@ -497,5 +538,198 @@ describe('Module: Order Checkout (UC-10)', () => {
     expect(p1.stok).toBe(50);
     expect(p2.stok).toBe(30);
     expect(p3.stok).toBe(40);
+
+    await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
+  });
+
+  it('Scenario 9: Checkout without rt/rw succeeds and missing kodePos fails 400', async () => {
+    const cart = await prisma.cart.findUnique({ where: { buyerId: buyer.id } });
+    await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
+    await prisma.cartItem.create({
+      data: {
+        cartId: cart.id,
+        productId: product1Seller1.id,
+        jumlah: 1,
+        subtotal: 15000,
+      },
+    });
+
+    const missingKodePosPayload = validDirectAddress();
+    delete missingKodePosPayload.kodePos;
+
+    const badRes = await request(app)
+      .post('/api/v1/orders/checkout')
+      .set('Authorization', `Bearer ${buyerToken}`)
+      .send(missingKodePosPayload);
+
+    expect(badRes.status).toBe(400);
+    expect(badRes.body.errors.some((e) => e.field === 'kodePos')).toBe(true);
+
+    const noRtRwRes = await request(app)
+      .post('/api/v1/orders/checkout')
+      .set('Authorization', `Bearer ${buyerToken}`)
+      .send(
+        validDirectAddress({
+          rt: '',
+          rw: null,
+          noTelepon: null,
+          alamatLengkap: 'Jl. Pasteur No. 12',
+        }),
+      );
+
+    expect(noRtRwRes.status).toBe(201);
+    const createdOrder = noRtRwRes.body.data.orders[0];
+    expect(createdOrder.alamatPengiriman).toEqual({
+      provinsi: 'Jawa Barat',
+      kabupatenKota: 'Kota Bandung',
+      kecamatan: 'Coblong',
+      kelurahan: 'Lebak Gede',
+      rt: null,
+      rw: null,
+      kodePos: '40132',
+      alamatLengkap: 'Jl. Pasteur No. 12',
+      noTeleponPenerima: null,
+    });
+    expect(createdOrder.alamatFormatted).toBe(
+      'Jl. Pasteur No. 12, Kel. Lebak Gede, Kec. Coblong, Kota Bandung, Jawa Barat 40132',
+    );
+
+    await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
+  });
+
+  it('Scenario 10: Checkout via addressId copies snapshot, supports overrides, and rejects foreign/missing addressId with 404', async () => {
+    const cart = await prisma.cart.findUnique({ where: { buyerId: buyer.id } });
+    await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
+    await prisma.cartItem.create({
+      data: {
+        cartId: cart.id,
+        productId: product1Seller1.id,
+        jumlah: 1,
+        subtotal: 15000,
+      },
+    });
+
+    const buyerAddress = await prisma.address.create({
+      data: {
+        userId: buyer.id,
+        label: 'Rumah Utama',
+        namaPenerima: 'Andi Wijaya',
+        noTelepon: '081200009999',
+        provinsi: 'DKI Jakarta',
+        kabupatenKota: 'Jakarta Selatan',
+        kecamatan: 'Tebet',
+        kelurahan: 'Tebet Timur',
+        rt: '05',
+        rw: '07',
+        kodePos: '12820',
+        alamatLengkap: 'Jl. Tebet Raya No. 10',
+        isDefault: true,
+      },
+    });
+
+    const otherBuyerAddress = await prisma.address.create({
+      data: {
+        userId: buyerEmptyCart.id,
+        label: 'Kantor Orang Lain',
+        namaPenerima: 'Orang Lain',
+        noTelepon: '081200001111',
+        provinsi: 'Jawa Tengah',
+        kabupatenKota: 'Kota Semarang',
+        kecamatan: 'Tembalang',
+        kelurahan: 'Bulusan',
+        kodePos: '50277',
+        alamatLengkap: 'Jl. Prof. Soedarto No. 1',
+      },
+    });
+
+    const foreignRes = await request(app)
+      .post('/api/v1/orders/checkout')
+      .set('Authorization', `Bearer ${buyerToken}`)
+      .send({ addressId: otherBuyerAddress.id });
+    expect(foreignRes.status).toBe(404);
+
+    const res = await request(app)
+      .post('/api/v1/orders/checkout')
+      .set('Authorization', `Bearer ${buyerToken}`)
+      .send({
+        addressId: buyerAddress.id,
+        namaPenerima: 'Andi Override',
+        catatan: 'Titip ke satpam',
+      });
+
+    expect(res.status).toBe(201);
+    const createdOrder = res.body.data.orders[0];
+    expect(createdOrder.namaPenerima).toBe('Andi Override');
+    expect(createdOrder.catatan).toBe('Titip ke satpam');
+    expect(createdOrder.alamatPengiriman).toEqual({
+      provinsi: 'DKI Jakarta',
+      kabupatenKota: 'Jakarta Selatan',
+      kecamatan: 'Tebet',
+      kelurahan: 'Tebet Timur',
+      rt: '05',
+      rw: '07',
+      kodePos: '12820',
+      alamatLengkap: 'Jl. Tebet Raya No. 10',
+      noTeleponPenerima: '081200009999',
+    });
+    expect(createdOrder.alamatFormatted).toBe(
+      'Jl. Tebet Raya No. 10, RT 05/RW 07, Kel. Tebet Timur, Kec. Tebet, Jakarta Selatan, DKI Jakarta 12820',
+    );
+
+    await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
+  });
+
+  it('Scenario 11: Checkout via direct address with saveAddress: true saves address to addresses table (including label/phone fallback)', async () => {
+    const cart = await prisma.cart.findUnique({ where: { buyerId: buyer.id } });
+    await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
+    await prisma.cartItem.create({
+      data: {
+        cartId: cart.id,
+        productId: product1Seller1.id,
+        jumlah: 1,
+        subtotal: 15000,
+      },
+    });
+
+    const resExplicit = await request(app)
+      .post('/api/v1/orders/checkout')
+      .set('Authorization', `Bearer ${buyerToken}`)
+      .send(
+        validDirectAddress({
+          namaPenerima: 'Penerima Tersimpan',
+          noTelepon: '081377778888',
+          alamatLengkap: 'Jl. Sukajadi No. 77',
+          saveAddress: true,
+          addressLabel: 'Gudang Sayur',
+        }),
+      );
+
+    expect(resExplicit.status).toBe(201);
+    const savedExplicit = await prisma.address.findFirst({
+      where: { userId: buyer.id, label: 'Gudang Sayur' },
+    });
+    expect(savedExplicit).not.toBeNull();
+    expect(savedExplicit.namaPenerima).toBe('Penerima Tersimpan');
+    expect(savedExplicit.noTelepon).toBe('081377778888');
+    expect(savedExplicit.kodePos).toBe('40132');
+
+    const resFallback = await request(app)
+      .post('/api/v1/orders/checkout')
+      .set('Authorization', `Bearer ${buyerToken}`)
+      .send(
+        validDirectAddress({
+          namaPenerima: 'Penerima Fallback',
+          noTelepon: null,
+          alamatLengkap: 'Jl. Setiabudi No. 99',
+          saveAddress: true,
+        }),
+      );
+
+    expect(resFallback.status).toBe(201);
+    const savedFallback = await prisma.address.findFirst({
+      where: { userId: buyer.id, label: 'Alamat Pengiriman' },
+    });
+    expect(savedFallback).not.toBeNull();
+    expect(savedFallback.noTelepon).toBe('081211110003');
   });
 });

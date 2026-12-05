@@ -2,8 +2,43 @@ import crypto from 'crypto';
 import { prisma } from '../../config/database.js';
 import { FLAT_SHIPPING_FEE_PER_SELLER } from '../../shared/constants/order.js';
 import { BadRequestError, NotFoundError } from '../../shared/errors/AppError.js';
+import { addressService } from '../address/index.js';
 import { getCartItemsForCheckout } from '../cart/index.js';
 import { orderRepository } from './order.repository.js';
+
+function formatAlamatPengiriman(order) {
+  return {
+    provinsi: order.provinsi || '',
+    kabupatenKota: order.kabupatenKota || '',
+    kecamatan: order.kecamatan || '',
+    kelurahan: order.kelurahan || '',
+    rt: order.rt ?? null,
+    rw: order.rw ?? null,
+    kodePos: order.kodePos || '',
+    alamatLengkap: order.alamatLengkap || '',
+    noTeleponPenerima: order.noTeleponPenerima ?? null,
+  };
+}
+
+function formatAlamatFormatted(order) {
+  const rtPart = order.rt ? `RT ${order.rt}` : '';
+  const rwPart = order.rw ? `RW ${order.rw}` : '';
+  const rtRwPart = [rtPart, rwPart].filter(Boolean).join('/');
+  const kelurahanPart = order.kelurahan ? `Kel. ${order.kelurahan}` : '';
+  const kecamatanPart = order.kecamatan ? `Kec. ${order.kecamatan}` : '';
+  const provinsiKodePos = [order.provinsi, order.kodePos].filter(Boolean).join(' ');
+
+  return [
+    order.alamatLengkap,
+    rtRwPart,
+    kelurahanPart,
+    kecamatanPart,
+    order.kabupatenKota,
+    provinsiKodePos,
+  ]
+    .filter((part) => typeof part === 'string' && part.trim() !== '')
+    .join(', ');
+}
 
 function formatOrderItems(items = []) {
   return items.map((item) => ({
@@ -34,6 +69,8 @@ function formatBuyerOrderSummary(order) {
     itemsSubtotal,
     itemsCount: items.length,
     namaPenerima: order.namaPenerima,
+    alamatPengiriman: formatAlamatPengiriman(order),
+    alamatFormatted: formatAlamatFormatted(order),
     catatan: order.catatan,
     seller: {
       id: order.seller.id,
@@ -97,6 +134,8 @@ function formatSellerOrderSummary(order) {
     itemsSubtotal,
     itemsCount: items.length,
     namaPenerima: order.namaPenerima,
+    alamatPengiriman: formatAlamatPengiriman(order),
+    alamatFormatted: formatAlamatFormatted(order),
     catatan: order.catatan,
     buyer: order.buyer
       ? {
@@ -179,6 +218,65 @@ async function transitionSellerOrderStatus({
   });
 }
 
+async function resolveCheckoutAddress(buyerId, checkoutData, tx) {
+  if (checkoutData.addressId) {
+    const address = await addressService.getAddressById(buyerId, checkoutData.addressId, tx);
+    return {
+      namaPenerima: checkoutData.namaPenerima || address.namaPenerima,
+      noTeleponPenerima: checkoutData.noTelepon || address.noTelepon || null,
+      provinsi: address.provinsi,
+      kabupatenKota: address.kabupatenKota,
+      kecamatan: address.kecamatan,
+      kelurahan: address.kelurahan,
+      rt: address.rt ?? null,
+      rw: address.rw ?? null,
+      kodePos: address.kodePos,
+      alamatLengkap: address.alamatLengkap,
+    };
+  }
+
+  const snapshot = {
+    namaPenerima: checkoutData.namaPenerima,
+    noTeleponPenerima: checkoutData.noTelepon ?? null,
+    provinsi: checkoutData.provinsi,
+    kabupatenKota: checkoutData.kabupatenKota,
+    kecamatan: checkoutData.kecamatan,
+    kelurahan: checkoutData.kelurahan,
+    rt: checkoutData.rt ?? null,
+    rw: checkoutData.rw ?? null,
+    kodePos: checkoutData.kodePos,
+    alamatLengkap: checkoutData.alamatLengkap,
+  };
+
+  if (checkoutData.saveAddress) {
+    let phoneToSave = checkoutData.noTelepon;
+    if (!phoneToSave) {
+      const buyer = await orderRepository.findBuyerContact(buyerId, tx);
+      phoneToSave = buyer?.noTelepon || '';
+    }
+
+    await addressService.createAddress(
+      buyerId,
+      {
+        label: checkoutData.addressLabel || 'Alamat Pengiriman',
+        namaPenerima: snapshot.namaPenerima,
+        noTelepon: phoneToSave,
+        provinsi: snapshot.provinsi,
+        kabupatenKota: snapshot.kabupatenKota,
+        kecamatan: snapshot.kecamatan,
+        kelurahan: snapshot.kelurahan,
+        rt: snapshot.rt,
+        rw: snapshot.rw,
+        kodePos: snapshot.kodePos,
+        alamatLengkap: snapshot.alamatLengkap,
+      },
+      tx,
+    );
+  }
+
+  return snapshot;
+}
+
 export const orderService = {
   async checkout(buyerId, checkoutData) {
     return prisma.$transaction(async (tx) => {
@@ -199,6 +297,8 @@ export const orderService = {
           );
         }
       }
+
+      const addressSnapshot = await resolveCheckoutAddress(buyerId, checkoutData, tx);
 
       const sellerGroups = new Map();
       for (const item of cartItems) {
@@ -269,7 +369,7 @@ export const orderService = {
             nomorOrder: prep.nomorOrder,
             totalHarga: prep.totalHarga,
             ongkir: prep.ongkir,
-            namaPenerima: checkoutData.namaPenerima,
+            ...addressSnapshot,
             catatan: checkoutData.catatan || null,
             status: 'MENUNGGU_PEMBAYARAN',
             paymentId: payment.id,
@@ -307,6 +407,8 @@ export const orderService = {
           ongkir,
           itemsSubtotal,
           namaPenerima: order.namaPenerima,
+          alamatPengiriman: formatAlamatPengiriman(order),
+          alamatFormatted: formatAlamatFormatted(order),
           catatan: order.catatan,
           tanggalOrder: order.tanggalOrder,
           paymentId: order.paymentId,

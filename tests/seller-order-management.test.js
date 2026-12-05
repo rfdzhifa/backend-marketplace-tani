@@ -98,6 +98,15 @@ describe('Module: Seller Order Management & Status Transitions (UC-19, UC-20, UC
         totalHarga: 90000,
         ongkir: 10000,
         namaPenerima: 'Pembeli Mgmt',
+        noTeleponPenerima: '081244440003',
+        provinsi: 'Jawa Barat',
+        kabupatenKota: 'Kota Bandung',
+        kecamatan: 'Sumur Bandung',
+        kelurahan: 'Braga',
+        rt: '03',
+        rw: '01',
+        kodePos: '40111',
+        alamatLengkap: 'Jl. Braga No. 21',
         catatan: 'Kemas rapi',
         status: 'DIBAYAR',
         items: {
@@ -195,6 +204,20 @@ describe('Module: Seller Order Management & Status Transitions (UC-19, UC-20, UC
       expect(filtered.status).toBe(200);
       expect(filtered.body.data).toHaveLength(1);
       expect(filtered.body.data[0].id).toBe(orderPaid.id);
+      expect(filtered.body.data[0].alamatPengiriman).toEqual({
+        provinsi: 'Jawa Barat',
+        kabupatenKota: 'Kota Bandung',
+        kecamatan: 'Sumur Bandung',
+        kelurahan: 'Braga',
+        rt: '03',
+        rw: '01',
+        kodePos: '40111',
+        alamatLengkap: 'Jl. Braga No. 21',
+        noTeleponPenerima: '081244440003',
+      });
+      expect(filtered.body.data[0].alamatFormatted).toBe(
+        'Jl. Braga No. 21, RT 03/RW 01, Kel. Braga, Kec. Sumur Bandung, Kota Bandung, Jawa Barat 40111',
+      );
     });
 
     it('mengembalikan detail pesanan masuk untuk seller pemilik dan 404 untuk seller lain', async () => {
@@ -206,6 +229,20 @@ describe('Module: Seller Order Management & Status Transitions (UC-19, UC-20, UC
       expect(res.body.data.id).toBe(orderPaid.id);
       expect(res.body.data.catatan).toBe('Kemas rapi');
       expect(res.body.data.buyer.nama).toBe('Pembeli Mgmt');
+      expect(res.body.data.alamatPengiriman).toEqual({
+        provinsi: 'Jawa Barat',
+        kabupatenKota: 'Kota Bandung',
+        kecamatan: 'Sumur Bandung',
+        kelurahan: 'Braga',
+        rt: '03',
+        rw: '01',
+        kodePos: '40111',
+        alamatLengkap: 'Jl. Braga No. 21',
+        noTeleponPenerima: '081244440003',
+      });
+      expect(res.body.data.alamatFormatted).toBe(
+        'Jl. Braga No. 21, RT 03/RW 01, Kel. Braga, Kec. Sumur Bandung, Kota Bandung, Jawa Barat 40111',
+      );
 
       const forbiddenRes = await request(app)
         .get(`/api/v1/seller/orders/${orderPaid.id}`)

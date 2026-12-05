@@ -148,6 +148,15 @@ describe('Module: Buyer Order Tracking & History (UC-12, UC-13)', () => {
         totalHarga: 85000,
         ongkir: 10000,
         namaPenerima: 'Pembeli Satu',
+        noTeleponPenerima: '081233330002',
+        provinsi: 'Jawa Barat',
+        kabupatenKota: 'Kabupaten Bandung Barat',
+        kecamatan: 'Lembang',
+        kelurahan: 'Cikole',
+        rt: '02',
+        rw: '04',
+        kodePos: '40391',
+        alamatLengkap: 'Jl. Raya Lembang No. 55',
         status: 'DIPROSES',
         paymentId: payment1.id,
         items: {
@@ -245,6 +254,21 @@ describe('Module: Buyer Order Tracking & History (UC-12, UC-13)', () => {
       expect(firstOrder.totalHarga).toBe(85000);
       expect(firstOrder.ongkir).toBe(10000);
       expect(firstOrder.itemsSubtotal).toBe(75000);
+      expect(firstOrder.alamatPengiriman).toEqual({
+        provinsi: 'Jawa Barat',
+        kabupatenKota: 'Kabupaten Bandung Barat',
+        kecamatan: 'Lembang',
+        kelurahan: 'Cikole',
+        rt: '02',
+        rw: '04',
+        kodePos: '40391',
+        alamatLengkap: 'Jl. Raya Lembang No. 55',
+        noTeleponPenerima: '081233330002',
+      });
+      expect(firstOrder.alamatFormatted).toBe(
+        'Jl. Raya Lembang No. 55, RT 02/RW 04, Kel. Cikole, Kec. Lembang, Kabupaten Bandung Barat, Jawa Barat 40391',
+      );
+      expect(res.body.data[1].alamatFormatted).toBe('');
       expect(firstOrder.payment).toMatchObject({
         id: payment1.id,
         status: 'PAID',
@@ -293,6 +317,20 @@ describe('Module: Buyer Order Tracking & History (UC-12, UC-13)', () => {
       expect(res.body.success).toBe(true);
       expect(res.body.data.id).toBe(order3.id);
       expect(res.body.data.nomorOrder).toBe(order3.nomorOrder);
+      expect(res.body.data.alamatPengiriman).toEqual({
+        provinsi: 'Jawa Barat',
+        kabupatenKota: 'Kabupaten Bandung Barat',
+        kecamatan: 'Lembang',
+        kelurahan: 'Cikole',
+        rt: '02',
+        rw: '04',
+        kodePos: '40391',
+        alamatLengkap: 'Jl. Raya Lembang No. 55',
+        noTeleponPenerima: '081233330002',
+      });
+      expect(res.body.data.alamatFormatted).toBe(
+        'Jl. Raya Lembang No. 55, RT 02/RW 04, Kel. Cikole, Kec. Lembang, Kabupaten Bandung Barat, Jawa Barat 40391',
+      );
       expect(res.body.data.seller.namaUsaha).toBe('Kebun Organik Tracking');
       expect(res.body.data.payment.midtransOrderId).toBe(payment1.midtransOrderId);
       expect(res.body.data.items).toHaveLength(1);
