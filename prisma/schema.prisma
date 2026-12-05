@@ -52,6 +52,7 @@ model User {
   reviews         Review[]
   notifications   Notification[]
   emailOtps       EmailOtp[]
+  addresses       Address[]
 
   @@map("users")
 }
@@ -130,8 +131,17 @@ model Order {
   tanggalOrder  DateTime             @default(now()) @map("tanggal_order")
   totalHarga    Decimal              @map("total_harga") @db.Decimal(12, 2)
   ongkir        Decimal              @default(10000) @map("ongkir") @db.Decimal(12, 2)
-  namaPenerima  String               @map("nama_penerima")
-  catatan       String?              @db.Text
+  namaPenerima      String               @map("nama_penerima")
+  noTeleponPenerima String?              @map("no_telepon_penerima") @db.VarChar(30)
+  provinsi          String               @default("") @db.VarChar(100)
+  kabupatenKota     String               @default("") @map("kabupaten_kota") @db.VarChar(100)
+  kecamatan         String               @default("") @db.VarChar(100)
+  kelurahan         String               @default("") @db.VarChar(100)
+  rt                String?              @db.VarChar(5)
+  rw                String?              @db.VarChar(5)
+  kodePos           String               @default("") @map("kode_pos") @db.VarChar(10)
+  alamatLengkap     String               @default("") @map("alamat_lengkap") @db.VarChar(500)
+  catatan           String?              @db.Text
   status        OrderStatus          @default(MENUNGGU_PEMBAYARAN)
   paymentId     Int?                 @map("payment_id")
   createdAt     DateTime             @default(now()) @map("created_at")
@@ -236,4 +246,28 @@ model EmailOtp {
   @@index([email, purpose])
   @@index([userId, purpose])
   @@map("email_otps")
+}
+
+model Address {
+  id            Int      @id @default(autoincrement())
+  userId        Int      @map("user_id")
+  label         String   @db.VarChar(50)
+  namaPenerima  String   @map("nama_penerima") @db.VarChar(100)
+  noTelepon     String   @map("no_telepon") @db.VarChar(30)
+  provinsi      String   @db.VarChar(100)
+  kabupatenKota String   @map("kabupaten_kota") @db.VarChar(100)
+  kecamatan     String   @db.VarChar(100)
+  kelurahan     String   @db.VarChar(100)
+  rt            String?  @db.VarChar(5)
+  rw            String?  @db.VarChar(5)
+  kodePos       String   @map("kode_pos") @db.VarChar(10)
+  alamatLengkap String   @map("alamat_lengkap") @db.Text
+  isDefault     Boolean  @default(false) @map("is_default")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, isDefault])
+  @@map("addresses")
 }

@@ -45,3 +45,9 @@ export class TooManyRequestsError extends AppError {
   }
 }
 
+export class ServiceUnavailableError extends AppError {
+  constructor(message = 'Layanan tidak tersedia saat ini', errors = [], code = 'SERVICE_UNAVAILABLE') {
+    super(message, 503, errors, code);
+  }
+}
+

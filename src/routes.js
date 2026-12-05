@@ -11,6 +11,8 @@ import notificationRoutes from './modules/notification/notification.routes.js';
 import orderRoutes from './modules/order/order.routes.js';
 import sellerOrderRoutes from './modules/order/order.seller.routes.js';
 import paymentRoutes from './modules/payment/payment.routes.js';
+import addressRoutes from './modules/address/address.routes.js';
+import regionRoutes from './modules/region/region.routes.js';
 import reviewProductRoutes from './modules/review/review.product.routes.js';
 import reviewRoutes from './modules/review/review.routes.js';
 import reviewSellerRoutes from './modules/review/review.seller.routes.js';
@@ -32,5 +34,7 @@ router.use('/seller/orders', sellerOrderRoutes);
 router.use('/payments', paymentRoutes);
 router.use('/reviews', reviewRoutes);
 router.use('/notifications', notificationRoutes);
+router.use('/regions', regionRoutes);
+router.use('/addresses', addressRoutes);
 
 export default router;

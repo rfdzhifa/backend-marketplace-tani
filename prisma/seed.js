@@ -112,6 +112,32 @@ async function seedProducts(sellers) {
   }
 }
 
+async function seedAddresses(users) {
+  const andi = users.find((user) => user.email === 'pembeli.andi@seed.local');
+  if (!andi) return;
+
+  const existingCount = await prisma.address.count({ where: { userId: andi.id } });
+  if (existingCount > 0) return;
+
+  await prisma.address.create({
+    data: {
+      userId: andi.id,
+      label: 'Rumah',
+      namaPenerima: andi.nama,
+      noTelepon: andi.noTelepon || '081200000003',
+      provinsi: 'JAWA BARAT',
+      kabupatenKota: 'KOTA BANDUNG',
+      kecamatan: 'COBLONG',
+      kelurahan: 'LEBAKGEDE',
+      rt: '002',
+      rw: '005',
+      kodePos: '40132',
+      alamatLengkap: 'Jl. Ganesha No. 10, Dekat Gerbang Utama',
+      isDefault: true,
+    },
+  });
+}
+
 async function main() {
   const passwordHash = await hashPassword(SEED_PASSWORD);
 
@@ -132,6 +158,7 @@ async function main() {
   const sellers = users.filter((user) => user.role === 'SELLER');
   await seedFarmerProfiles(sellers);
   await seedProducts(sellers);
+  await seedAddresses(users);
 }
 
 main()
