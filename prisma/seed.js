@@ -4,9 +4,9 @@ import { hashPassword } from '../src/shared/utils/hash.js';
 const SEED_PASSWORD = 'rahasia123';
 
 const seedUsers = [
-  { nama: 'Petani Budi', email: 'petani.budi@seed.local', noTelepon: '081200000001', role: 'SELLER' },
-  { nama: 'Petani Siti', email: 'petani.siti@seed.local', noTelepon: '081200000002', role: 'SELLER' },
-  { nama: 'Pembeli Andi', email: 'pembeli.andi@seed.local', noTelepon: '081200000003', role: 'BUYER' },
+  { nama: 'Petani Budi', email: 'petani.budi@seed.local', noTelepon: '081200000001', role: 'SELLER', isVerified: true, emailVerifiedAt: new Date() },
+  { nama: 'Petani Siti', email: 'petani.siti@seed.local', noTelepon: '081200000002', role: 'SELLER', isVerified: true, emailVerifiedAt: new Date() },
+  { nama: 'Pembeli Andi', email: 'pembeli.andi@seed.local', noTelepon: '081200000003', role: 'BUYER', isVerified: true, emailVerifiedAt: new Date() },
 ];
 
 const farmerProfiles = {
@@ -120,7 +120,10 @@ async function main() {
     users.push(
       await prisma.user.upsert({
         where: { email: user.email },
-        update: {},
+        update: {
+          isVerified: user.isVerified,
+          emailVerifiedAt: user.emailVerifiedAt,
+        },
         create: { ...user, passwordHash },
       }),
     );

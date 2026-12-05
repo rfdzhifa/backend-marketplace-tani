@@ -1,9 +1,10 @@
 export class AppError extends Error {
-  constructor(message, statusCode = 500, errors = []) {
+  constructor(message, statusCode = 500, errors = [], code = null) {
     super(message);
     this.name = this.constructor.name;
     this.statusCode = statusCode;
     this.errors = errors;
+    this.code = code;
     Error.captureStackTrace(this, this.constructor);
   }
 }
@@ -21,8 +22,8 @@ export class UnauthorizedError extends AppError {
 }
 
 export class ForbiddenError extends AppError {
-  constructor(message = 'Akses ditolak', errors = []) {
-    super(message, 403, errors);
+  constructor(message = 'Akses ditolak', errors = [], code = null) {
+    super(message, 403, errors, code);
   }
 }
 
@@ -35,6 +36,12 @@ export class NotFoundError extends AppError {
 export class ConflictError extends AppError {
   constructor(message = 'Data sudah ada', errors = []) {
     super(message, 409, errors);
+  }
+}
+
+export class TooManyRequestsError extends AppError {
+  constructor(message = 'Terlalu banyak permintaan', errors = [], code = null) {
+    super(message, 429, errors, code);
   }
 }
 

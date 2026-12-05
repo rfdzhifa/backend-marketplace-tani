@@ -4,7 +4,15 @@ import { env } from '../../config/env.js';
 import { authenticate } from '../../middlewares/authenticate.js';
 import { validate } from '../../middlewares/validate.js';
 import { authController } from './auth.controller.js';
-import { loginSchema, registerSchema, updateProfileSchema } from './auth.validation.js';
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resendOtpSchema,
+  resetPasswordSchema,
+  updateProfileSchema,
+  verifyOtpSchema,
+} from './auth.validation.js';
 
 const authSensitiveLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -43,6 +51,30 @@ router.post(
   authSensitiveLimiter,
   validate(loginSchema),
   authController.login,
+);
+router.post(
+  '/verify-otp',
+  authSensitiveLimiter,
+  validate(verifyOtpSchema),
+  authController.verifyOtp,
+);
+router.post(
+  '/resend-otp',
+  authSensitiveLimiter,
+  validate(resendOtpSchema),
+  authController.resendOtp,
+);
+router.post(
+  '/forgot-password',
+  authSensitiveLimiter,
+  validate(forgotPasswordSchema),
+  authController.forgotPassword,
+);
+router.post(
+  '/reset-password',
+  authSensitiveLimiter,
+  validate(resetPasswordSchema),
+  authController.resetPassword,
 );
 router.get(
   '/profile',

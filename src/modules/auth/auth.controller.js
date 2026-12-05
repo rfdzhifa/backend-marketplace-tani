@@ -53,5 +53,57 @@ export const authController = {
       return next(err);
     }
   },
+
+  async verifyOtp(req, res, next) {
+    try {
+      const result = await authService.verifyOtp(req.body);
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: 'Email berhasil diverifikasi',
+        data: result,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async resendOtp(req, res, next) {
+    try {
+      await authService.resendOtp(req.body);
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: 'Jika email terdaftar, kode OTP baru telah dikirim',
+        data: null,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async forgotPassword(req, res, next) {
+    try {
+      await authService.forgotPassword(req.body);
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: 'Jika email terdaftar, kode OTP reset password telah dikirim',
+        data: null,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async resetPassword(req, res, next) {
+    try {
+      await authService.resetPassword(req.body);
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: 'Password berhasil direset',
+        data: null,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
 };
 

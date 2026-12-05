@@ -28,22 +28,30 @@ enum PaymentStatus {
   EXPIRED
 }
 
+enum OtpPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
 model User {
   id            Int            @id @default(autoincrement())
   nama          String
   email         String         @unique
   noTelepon     String?        @map("no_telepon")
-  passwordHash  String         @map("password_hash")
-  role          Role
-  createdAt     DateTime       @default(now()) @map("created_at")
-  updatedAt     DateTime       @updatedAt @map("updated_at")
-  farmerProfile FarmerProfile?
-  products      Product[]
-  cart          Cart?
-  orders        Order[]        @relation("BuyerOrders")
-  sellerOrders  Order[]        @relation("SellerOrders")
-  reviews       Review[]
-  notifications Notification[]
+  passwordHash    String         @map("password_hash")
+  role            Role
+  isVerified      Boolean        @default(false) @map("is_verified")
+  emailVerifiedAt DateTime?      @map("email_verified_at")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+  farmerProfile   FarmerProfile?
+  products        Product[]
+  cart            Cart?
+  orders          Order[]        @relation("BuyerOrders")
+  sellerOrders    Order[]        @relation("SellerOrders")
+  reviews         Review[]
+  notifications   Notification[]
+  emailOtps       EmailOtp[]
 
   @@map("users")
 }
@@ -211,4 +219,21 @@ model Notification {
   user      User     @relation(fields: [userId], references: [id])
 
   @@map("notifications")
+}
+
+model EmailOtp {
+  id         Int        @id @default(autoincrement())
+  userId     Int        @map("user_id")
+  email      String
+  purpose    OtpPurpose
+  codeHash   String     @map("code_hash")
+  attempts   Int        @default(0)
+  expiresAt  DateTime   @map("expires_at")
+  consumedAt DateTime?  @map("consumed_at")
+  createdAt  DateTime   @default(now()) @map("created_at")
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([email, purpose])
+  @@index([userId, purpose])
+  @@map("email_otps")
 }
